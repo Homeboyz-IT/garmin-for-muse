@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any
 
 from garminconnect import (
     Garmin,
@@ -18,8 +18,6 @@ from garminconnect import (
 from garmin_for_muse.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
 from garmin_for_muse.security import redact_secrets
 from garmin_for_muse.token_store import AtomicTokenStore, SingleFlightTokenCoordinator
-
-T = TypeVar("T")
 
 
 class GarminAdapterError(RuntimeError):
@@ -205,7 +203,7 @@ class GarminAdapter:
             details={"state": exc.state, "retry_after_ts": exc.retry_after_ts},
         ) from exc
 
-    def _call_garmin(self, operation: str, fn: Callable[[Any], T]) -> T:
+    def _call_garmin[T](self, operation: str, fn: Callable[[Any], T]) -> T:
         try:
             self._circuit_breaker.check_allowed()
         except CircuitBreakerOpenError as exc:
@@ -270,7 +268,7 @@ class GarminAdapter:
             self._circuit_breaker.record_success()
             return result
 
-    def _handle_call_exception(
+    def _handle_call_exception[T](
         self,
         operation: str,
         client: Any,

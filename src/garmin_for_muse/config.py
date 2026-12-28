@@ -113,20 +113,21 @@ class Settings:
         self.tls_cert_file = _normalize_optional_path(self.tls_cert_file)
         self.tls_key_file = _normalize_optional_path(self.tls_key_file)
         self.state_dir = Path(self.state_dir)
-        if self.token_path is None:
-            self.token_path = self.state_dir / "garmin_tokens.json"
-        else:
-            self.token_path = Path(self.token_path)
-
-        if self.cache_db_path is None:
-            self.cache_db_path = self.state_dir / "cache.db"
-        else:
-            self.cache_db_path = Path(self.cache_db_path)
-
-        if self.audit_log_path is None:
-            self.audit_log_path = self.state_dir / "audit.jsonl"
-        else:
-            self.audit_log_path = Path(self.audit_log_path)
+        self.token_path = (
+            self.state_dir / "garmin_tokens.json"
+            if self.token_path is None
+            else Path(self.token_path)
+        )
+        self.cache_db_path = (
+            self.state_dir / "cache.db"
+            if self.cache_db_path is None
+            else Path(self.cache_db_path)
+        )
+        self.audit_log_path = (
+            self.state_dir / "audit.jsonl"
+            if self.audit_log_path is None
+            else Path(self.audit_log_path)
+        )
 
         if self.max_concurrency < 1:
             self.max_concurrency = 1

@@ -7,7 +7,7 @@ import uuid
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from typing import Any, TypeVar
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, Header, Path, Query, Request
 from fastapi.responses import JSONResponse
@@ -35,8 +35,6 @@ from garmin_for_muse.security import redact_secrets, verify_bearer_token
 from garmin_for_muse.service import GarminForMuseService, ServiceError
 from garmin_for_muse.storage import SQLiteStorage
 from garmin_for_muse.token_store import AtomicTokenStore
-
-T = TypeVar("T")
 
 
 def _parse_dry_run_header(value: str | None) -> bool:
@@ -115,7 +113,7 @@ def create_app(
     app.state.audit = audit
     app.state.service = service
 
-    async def run_blocking(fn: Callable[[], T]) -> T:
+    async def run_blocking[T](fn: Callable[[], T]) -> T:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(executor, fn)
 

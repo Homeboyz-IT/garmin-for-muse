@@ -151,13 +151,14 @@ def _redact_string(value: str) -> str:
 def redact_secrets(data: Any) -> Any:
     """Recursively mask sensitive keys, Bearer headers, and JWT-like strings."""
     if isinstance(data, dict):
-        sanitized: dict[Any, Any] = {}
-        for key, val in data.items():
-            if isinstance(key, str) and _is_sensitive_key(key):
-                sanitized[key] = REDACTED_VALUE
-            else:
-                sanitized[key] = redact_secrets(val)
-        return sanitized
+        return {
+            key: (
+                REDACTED_VALUE
+                if isinstance(key, str) and _is_sensitive_key(key)
+                else redact_secrets(val)
+            )
+            for key, val in data.items()
+        }
     if isinstance(data, list):
         return [redact_secrets(item) for item in data]
     if isinstance(data, tuple):

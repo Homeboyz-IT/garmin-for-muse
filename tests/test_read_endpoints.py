@@ -165,8 +165,8 @@ def test_recent_activities_multisport_read(tmp_path: Path) -> None:
     with TestClient(app) as client:
         r = client.get("/v1/activities/recent?limit=10", headers=AUTH)
         assert r.status_code == 200
-        sports = [a["sport"] for a in r.json()["activities"]]
-        assert sports == ["cycling", "swimming", "strength_training", "running"]
+        activity_types = [a["activity_type"] for a in r.json()["activities"]]
+        assert activity_types == ["cycling", "swimming", "strength_training", "running"]
     storage.close()
 
 

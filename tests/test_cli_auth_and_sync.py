@@ -10,11 +10,10 @@ from typing import Any
 
 from garminconnect import GarminConnectAuthenticationError
 
+from garmin_for_muse import cli_auth, cli_sync
 from garmin_for_muse.audit import AuditLogger
 from garmin_for_muse.circuit_breaker import STATE_CLOSED, STATE_OPEN_AUTH_REQUIRED, CircuitBreaker
-from garmin_for_muse.cli_auth import build_parser as build_auth_parser
 from garmin_for_muse.cli_auth import perform_interactive_login
-from garmin_for_muse.cli_sync import build_parser as build_sync_parser
 from garmin_for_muse.cli_sync import run_activities_sync, run_morning_sync
 from garmin_for_muse.config import Settings
 from garmin_for_muse.garmin_adapter import GarminAdapter
@@ -49,8 +48,8 @@ class FakeMfaGarmin:
 
 
 def test_cli_parser_program_names() -> None:
-    assert build_auth_parser().prog == "garmin-for-muse-auth"
-    assert build_sync_parser().prog == "garmin-for-muse-sync"
+    assert cli_auth.build_parser().prog == "garmin-for-muse-auth"
+    assert cli_sync.build_parser().prog == "garmin-for-muse-sync"
 
 
 def test_cli_auth_interactive_mfa_retry_and_breaker_reset(tmp_path: Path) -> None:
