@@ -1,0 +1,13 @@
+# Optional example timer (disabled by default; zero automatic Garmin calls).
+# Adjust UTC to your local IANA timezone and preferred schedule before enabling.
+
+[Unit]
+Description=Run Garmin for Muse activity sync every 60 min (07:00-22:00 UTC)
+
+[Timer]
+OnCalendar=*-*-* 07..22:00:00 UTC
+Persistent=false
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

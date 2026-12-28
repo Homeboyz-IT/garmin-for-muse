@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=75.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "garmin-for-muse"
+version = "0.1.0"
+description = "Self-hosted, safety-first HTTP/HTTPS bridge for Garmin Connect."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12"
+authors = [{ name = "Homeboyz-IT" }]
+dependencies = [
+    "garminconnect==0.3.22",
+    "fastapi==0.168.4",
+    "uvicorn==0.58.0",
+    "pydantic==2.14.4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "httpx==0.29.0",
+    "ruff==0.17.8",
+]
+
+[project.urls]
+Homepage = "https://github.com/Homeboyz-IT/garmin-for-muse"
+Repository = "https://github.com/Homeboyz-IT/garmin-for-muse"
+Issues = "https://github.com/Homeboyz-IT/garmin-for-muse/issues"
+
+[project.scripts]
+garmin-for-muse = "garmin_for_muse.main:main"
+garmin-for-muse-auth = "garmin_for_muse.cli_auth:main"
+garmin-for-muse-sync = "garmin_for_muse.cli_sync:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

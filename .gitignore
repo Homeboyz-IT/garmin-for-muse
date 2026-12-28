@@ -1,0 +1,55 @@
+# Garmin OAuth / garth tokens and sessions
+*token*
+!src/garmin_for_muse/token_store.py
+!tests/test_token_single_flight.py
+*session*
+*.oauth*
+*.garth*
+.garth/
+garth/
+garmin_tokens*
+oauth1_token.json
+oauth2_token.json
+*.pem
+*.key
+secrets/
+state/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# SQLite databases and audit logs
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.jsonl
+*.log
+logs/
+
+# Python virtual environments and caches
+venv/
+.venv/
+env/
+.virtualenv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

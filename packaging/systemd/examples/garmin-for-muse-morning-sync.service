@@ -1,0 +1,50 @@
+# Optional example unit (disabled by default).
+# Oneshot service invoked by garmin-for-muse-morning-sync.timer.
+
+[Unit]
+Description=Garmin for Muse morning health sync (stops once sleep confirmed)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=garmin-for-muse
+Group=garmin-for-muse
+WorkingDirectory=/var/lib/garmin-for-muse
+StateDirectory=garmin-for-muse
+StateDirectoryMode=0700
+EnvironmentFile=/etc/garmin-for-muse/garmin-for-muse.env
+Environment=GARMIN_READ_ONLY=true
+ExecStart=/opt/garmin-for-muse/.venv/bin/garmin-for-muse-sync morning
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=garmin-for-muse-morning-sync
+
+# Sandboxing and privilege hardening.
+# MemoryDenyWriteExecute is intentionally omitted because Python/libffi/curl_cffi
+# may require writable-executable mappings at runtime.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallArchitectures=native
+ReadWritePaths=/var/lib/garmin-for-muse
+ReadOnlyPaths=/etc/garmin-for-muse /opt/garmin-for-muse
+UMask=0077
+MemoryMax=256M
+TasksMax=16
