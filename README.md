@@ -25,7 +25,7 @@ Local-first HTTP/HTTPS bridge connecting **Muse** to **Garmin Connect** with fai
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Local health, SQLite, circuit breaker, and token validity check (zero Garmin calls). |
-| `GET` | `/v1/health/daily` | Daily sleep confirmation, HRV, training readiness, resting HR, body battery, stress, and 7-day trend. |
+| `GET` | `/v1/health/daily` | Daily sleep confirmation, HRV, real training readiness with factors, steps and goal, heart rate and stress summaries with intraday sparklines, body battery, and 7-day trend. |
 | `GET` | `/v1/activities/recent` | Recent activities across all sports with optional `activity_type`, `since_id`, and date filters. |
 | `GET` | `/v1/activities/{activity_id}` | Detailed activity summary, splits, HR zones, running dynamics, training load, and weather. |
 | `GET` | `/v1/training/status` | Training status, acute/chronic load, ACWR, load balance, and running/cycling VO2max. |

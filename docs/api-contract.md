@@ -66,10 +66,77 @@ Query parameters:
 - `date` (optional, `YYYY-MM-DD`, default: today in `GARMIN_TIMEZONE`)
 - `refresh` (optional, boolean, default: `false`)
 
-Returns: `date`, `cached`, `sleep_confirmed`, `sleep`, `hrv`, `training_readiness`, `resting_hr`, `body_battery`, `stress`, `trend_7d`.
+Returns: `date`, `cached`, `sleep_confirmed`, `sleep`, `hrv`, `training_readiness`, `resting_hr`, `heart_rate`, `steps`, `body_battery`, `stress`, `trend_7d`.
+- **Backward compatibility**: `resting_hr` remains at top level and mirrors the same precedence as `heart_rate.resting` (`WELLNESS_RESTING_HEART_RATE` -> `rhr.restingHeartRate` -> `summary.restingHeartRate` -> `heart_rates.restingHeartRate`, bounded `1..260` bpm).
+- **Daily steps (`steps`)**: `total`, `goal`, `goal_percent` (computed only when `total >= 0` and `goal > 0`, rounded to 1 decimal place), and `distance_meters`.
+- **Real training readiness (`training_readiness`)**: fetches `get_training_readiness(date)` first and selects the latest scored entry by timestamp (`timestamp`, fallback `timestampLocal`, tie-breaking by earliest index). Falls back to `get_morning_training_readiness(date)` only when the real readiness payload contains no usable values. Includes `score`, `level`, `recovery_time_hours`, `sleep_score`, `acute_load`, `hrv_weekly_average`, `feedback_short`, `feedback_long`, `input_context`, `timestamp`, `valid_sleep`, and all 6 `factors` (`sleep_score`, `recovery_time`, `hrv`, `acute_load`, `sleep_history`, `stress_history`), each with `{percent, feedback}`.
+- **Intraday sparklines (`stress.intraday_series` and `heart_rate.intraday_series`)**: list of `{timestamp, value}` points in UTC ISO-8601 format.
+  - Sentinel and out-of-range filtering: stress keeps integer values in `[0, 100]` (filtering Garmin `-1`/`-2`/`null`); heart rate keeps integer values in `[1, 260]` bpm (filtering `0`, negatives, and spikes).
+  - Deduplicates identical timestamps (keeping the latest value), sorts ascending, and supports Garmin descriptor lists (`stressValueDescriptorsDTOList`, `heartRateValueDescriptors`) as well as dict items.
+  - Downsampling: preserves raw points when count `<= 48`; otherwise buckets into fixed 30-minute UTC intervals (and merges contiguous non-empty buckets if more than 48 remain), returning at most **48 points**. Empty buckets are skipped without interpolation or zero-filling.
+  - Heart rate summary fields (`min`, `max`, `avg`, `latest`) are computed from the valid filtered values (`min`/`max` prefer upstream summary values when bounded and valid).
+- **Graceful empty/null guarantees**: missing Garmin payloads or invalid sentinels always return `null` (or `[]` for series) — never fabricated values.
 - `sleep_confirmed` is `true` only when `confirmation_type` is not `null`, `""`, or `"UNCONFIRMED"`, `duration_seconds > 0`, and `score > 0`.
 - Missing nights in `trend_7d` return `null` (never fabricated values).
 - SQLite cache: **30 days** for past dates, **2 hours** for today.
+
+Example response excerpt:
+
+```json
+{
+  "date": "2026-12-29",
+  "cached": false,
+  "sleep_confirmed": true,
+  "resting_hr": 46,
+  "steps": {
+    "total": 9120,
+    "goal": 10000,
+    "goal_percent": 91.2,
+    "distance_meters": 7250.4
+  },
+  "heart_rate": {
+    "resting": 46,
+    "min": 44,
+    "max": 162,
+    "avg": 61,
+    "latest": 58,
+    "intraday_series": [
+      {"timestamp": "2026-12-29T00:28:00+00:00", "value": 48},
+      {"timestamp": "2026-12-29T00:58:00+00:00", "value": 50}
+    ]
+  },
+  "stress": {
+    "avg": 26,
+    "max": 70,
+    "qualifier": "CALM",
+    "intraday_series": [
+      {"timestamp": "2026-12-29T00:28:00+00:00", "value": 18},
+      {"timestamp": "2026-12-29T00:58:00+00:00", "value": 21}
+    ]
+  },
+  "training_readiness": {
+    "score": 81,
+    "level": "HIGH",
+    "recovery_time_hours": 1.5,
+    "sleep_score": 85,
+    "acute_load": 495.0,
+    "hrv_weekly_average": 63.0,
+    "feedback_short": "READY",
+    "feedback_long": "Strong readiness for training.",
+    "input_context": "AFTER_WAKEUP_RESET",
+    "timestamp": "2026-12-29T10:00:00Z",
+    "valid_sleep": true,
+    "factors": {
+      "sleep_score": {"percent": 85, "feedback": "GOOD"},
+      "recovery_time": {"percent": 88, "feedback": "VERY_GOOD"},
+      "hrv": {"percent": 92, "feedback": "VERY_GOOD"},
+      "acute_load": {"percent": 74, "feedback": "GOOD"},
+      "sleep_history": {"percent": 79, "feedback": "GOOD"},
+      "stress_history": {"percent": 80, "feedback": "GOOD"}
+    }
+  }
+}
+```
 
 ### `GET /v1/activities/recent`
 

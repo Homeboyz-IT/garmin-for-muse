@@ -263,3 +263,168 @@ def test_activity_detail_training_status_prs_scheduled_and_library(tmp_path: Pat
         assert client.get("/v1/workouts/library?limit=0", headers=AUTH).status_code == 422
         assert client.get("/v1/workouts/library?limit=101", headers=AUTH).status_code == 422
     storage.close()
+
+
+def test_daily_health_briefing_steps_sparklines_real_readiness_and_cache(tmp_path: Path) -> None:
+    today = _today_utc()
+    base_ms = 1_767_225_600_000
+    fake = FakeGarminClient()
+    fake.handlers["get_training_readiness"] = [
+        {
+            "timestamp": "2026-12-29T06:00:00Z",
+            "score": 68,
+            "level": "MODERATE",
+        },
+        {
+            "timestamp": "2026-12-29T10:00:00Z",
+            "score": 81,
+            "level": "HIGH",
+            "recoveryTime": 90,
+            "sleepScore": 85,
+            "acuteLoad": 495,
+            "hrvWeeklyAverage": 63,
+            "feedbackShort": "READY",
+            "feedbackLong": "Strong readiness for training.",
+            "inputContext": "AFTER_WAKEUP_RESET",
+            "validSleep": True,
+            "sleepScoreFactorPercent": 85,
+            "sleepScoreFactorFeedback": "GOOD",
+            "recoveryTimeFactorPercent": 88,
+            "recoveryTimeFactorFeedback": "VERY_GOOD",
+            "hrvFactorPercent": 92,
+            "hrvFactorFeedback": "VERY_GOOD",
+            "acwrFactorPercent": 74,
+            "acwrFactorFeedback": "GOOD",
+            "sleepHistoryFactorPercent": 79,
+            "sleepHistoryFactorFeedback": "GOOD",
+            "stressHistoryFactorPercent": 80,
+            "stressHistoryFactorFeedback": "GOOD",
+        },
+    ]
+    fake.handlers["get_morning_training_readiness"] = {"score": 50, "level": "LOW"}
+    fake.handlers["get_user_summary"] = {
+        "totalSteps": 9120,
+        "dailyStepGoal": 10000,
+        "totalDistanceMeters": 7250.4,
+        "restingHeartRate": 49,
+    }
+    fake.handlers["get_stress_data"] = {
+        "avgStressLevel": 26,
+        "maxStressLevel": 70,
+        "stressQualifier": "CALM",
+        "stressValuesArray": [
+            [base_ms + i * 30 * 60 * 1000, -1 if i % 10 == 0 else 20 + (i % 15)]
+            for i in range(60)
+        ],
+    }
+    fake.handlers["get_heart_rates"] = {
+        "restingHeartRate": 48,
+        "heartRateValues": [
+            [base_ms + i * 30 * 60 * 1000, 0 if i % 12 == 0 else 50 + (i % 25)]
+            for i in range(60)
+        ],
+    }
+    fake.handlers["get_rhr_day"] = {
+        "allMetrics": {"metricsMap": {"WELLNESS_RESTING_HEART_RATE": [{"value": 46}]}}
+    }
+
+    app, fake, storage, _ = build_test_app(tmp_path, fake_client=fake)
+    with TestClient(app) as client:
+        r1 = client.get(f"/v1/health/daily?date={today}", headers=AUTH)
+        assert r1.status_code == 200
+        d1 = r1.json()
+        assert d1["cached"] is False
+        assert d1["steps"] == {
+            "total": 9120,
+            "goal": 10000,
+            "goal_percent": 91.2,
+            "distance_meters": 7250.4,
+        }
+        assert d1["resting_hr"] == 46
+        assert d1["heart_rate"]["resting"] == 46
+        assert len(d1["heart_rate"]["intraday_series"]) == 48
+        assert all(p["value"] >= 1 for p in d1["heart_rate"]["intraday_series"])
+        assert len(d1["stress"]["intraday_series"]) == 48
+        assert all(p["value"] >= 0 for p in d1["stress"]["intraday_series"])
+        assert d1["training_readiness"]["score"] == 81
+        assert d1["training_readiness"]["recovery_time_hours"] == 1.5
+        assert d1["training_readiness"]["feedback_long"] == "Strong readiness for training."
+        assert d1["training_readiness"]["valid_sleep"] is True
+        assert d1["training_readiness"]["factors"]["hrv"] == {
+            "percent": 92,
+            "feedback": "VERY_GOOD",
+        }
+        # Morning readiness fallback must not be called when real readiness is usable.
+        assert not any(name == "get_morning_training_readiness" for name, _, _ in fake.calls)
+
+        calls_after_first = len(fake.calls)
+        r2 = client.get(f"/v1/health/daily?date={today}", headers=AUTH)
+        assert r2.status_code == 200
+        d2 = r2.json()
+        assert d2["cached"] is True
+        assert len(fake.calls) == calls_after_first
+        assert d2["steps"] == d1["steps"]
+        assert d2["heart_rate"] == d1["heart_rate"]
+        assert d2["stress"] == d1["stress"]
+        assert d2["training_readiness"] == d1["training_readiness"]
+    storage.close()
+
+
+def test_daily_health_readiness_falls_back_to_morning_when_empty(tmp_path: Path) -> None:
+    past = _past_utc(4)
+    fake = FakeGarminClient()
+    fake.handlers["get_training_readiness"] = []
+    fake.handlers["get_morning_training_readiness"] = {
+        "score": 73,
+        "level": "HIGH",
+        "recoveryTime": 60,
+    }
+    app, fake, storage, _ = build_test_app(tmp_path, fake_client=fake)
+    with TestClient(app) as client:
+        resp = client.get(f"/v1/health/daily?date={past}", headers=AUTH)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["training_readiness"]["score"] == 73
+        assert data["training_readiness"]["level"] == "HIGH"
+        assert data["training_readiness"]["recovery_time_hours"] == 1.0
+        assert any(name == "get_morning_training_readiness" for name, _, _ in fake.calls)
+    storage.close()
+
+
+def test_daily_health_empty_payloads_return_nulls_and_empty_series(tmp_path: Path) -> None:
+    past = _past_utc(5)
+    fake = FakeGarminClient()
+    app, _, storage, _ = build_test_app(tmp_path, fake_client=fake)
+    with TestClient(app) as client:
+        resp = client.get(f"/v1/health/daily?date={past}", headers=AUTH)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["sleep_confirmed"] is False
+        assert data["resting_hr"] is None
+        assert data["steps"] == {
+            "total": None,
+            "goal": None,
+            "goal_percent": None,
+            "distance_meters": None,
+        }
+        assert data["heart_rate"] == {
+            "resting": None,
+            "min": None,
+            "max": None,
+            "avg": None,
+            "latest": None,
+            "intraday_series": [],
+        }
+        assert data["stress"] == {
+            "avg": None,
+            "max": None,
+            "qualifier": None,
+            "intraday_series": [],
+        }
+        assert data["training_readiness"]["score"] is None
+        assert data["training_readiness"]["valid_sleep"] is None
+        assert all(
+            factor == {"percent": None, "feedback": None}
+            for factor in data["training_readiness"]["factors"].values()
+        )
+    storage.close()

@@ -10,6 +10,13 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from garmin_for_muse.briefing import (
+    extract_heart_rate_dict,
+    extract_readiness_dict,
+    extract_resting_hr,
+    extract_steps_dict,
+    extract_stress_dict,
+)
 from garmin_for_muse.config import Settings
 from garmin_for_muse.garmin_adapter import GarminAdapter, GarminAdapterError
 from garmin_for_muse.models import (
@@ -19,6 +26,7 @@ from garmin_for_muse.models import (
     CreateAndScheduleWorkoutRequest,
     CreateWorkoutRequest,
     DailyHealthResponse,
+    HeartRateSummary,
     HrvSummary,
     LibraryWorkoutItem,
     PersonalRecordItem,
@@ -28,6 +36,7 @@ from garmin_for_muse.models import (
     ScheduledWorkoutItem,
     ScheduledWorkoutsResponse,
     SleepSummary,
+    StepsSummary,
     StressSummary,
     TrainingReadinessSummary,
     TrainingStatusResponse,
@@ -173,23 +182,7 @@ def _parse_hrv(raw_hrv: Any) -> HrvSummary:
 
 
 def _parse_readiness(raw_readiness: Any) -> TrainingReadinessSummary:
-    if isinstance(raw_readiness, list):
-        raw_readiness = raw_readiness[0] if raw_readiness else None
-    if not isinstance(raw_readiness, dict):
-        return TrainingReadinessSummary()
-    recovery_minutes = _as_float(raw_readiness.get("recoveryTime"))
-    recovery_hours = round(recovery_minutes / 60.0, 2) if recovery_minutes is not None else None
-    return TrainingReadinessSummary(
-        score=_as_int(raw_readiness.get("score")),
-        level=str(raw_readiness["level"]) if raw_readiness.get("level") else None,
-        recovery_time_hours=recovery_hours,
-        sleep_score=_as_int(raw_readiness.get("sleepScore")),
-        acute_load=_as_float(raw_readiness.get("acuteLoad")),
-        hrv_weekly_average=_as_float(raw_readiness.get("hrvWeeklyAverage")),
-        feedback_short=(
-            str(raw_readiness["feedbackShort"]) if raw_readiness.get("feedbackShort") else None
-        ),
-    )
+    return TrainingReadinessSummary.model_validate(extract_readiness_dict(raw_readiness))
 
 
 def _parse_body_battery(raw_bb: Any, raw_summary: Any) -> BodyBatterySummary:
@@ -224,43 +217,30 @@ def _parse_body_battery(raw_bb: Any, raw_summary: Any) -> BodyBatterySummary:
 
 
 def _parse_stress(raw_stress: Any, raw_summary: Any) -> StressSummary:
-    stress = raw_stress if isinstance(raw_stress, dict) else {}
-    summary = raw_summary if isinstance(raw_summary, dict) else {}
-    avg = _as_int(
-        stress.get("avgStressLevel")
-        if stress.get("avgStressLevel") is not None
-        else summary.get("averageStressLevel")
-    )
-    max_val = _as_int(
-        stress.get("maxStressLevel")
-        if stress.get("maxStressLevel") is not None
-        else summary.get("maxStressLevel")
-    )
-    qualifier = stress.get("stressQualifier") or summary.get("stressQualifier")
-    return StressSummary(
-        avg=avg,
-        max=max_val,
-        qualifier=str(qualifier) if qualifier else None,
-    )
+    return StressSummary.model_validate(extract_stress_dict(raw_stress, raw_summary))
 
 
-def _parse_resting_hr(raw_rhr: Any, raw_summary: Any) -> int | None:
-    if isinstance(raw_rhr, dict):
-        all_metrics = raw_rhr.get("allMetrics")
-        if isinstance(all_metrics, dict):
-            metrics_map = all_metrics.get("metricsMap")
-            if isinstance(metrics_map, dict):
-                rhr_list = metrics_map.get("WELLNESS_RESTING_HEART_RATE")
-                if isinstance(rhr_list, list) and rhr_list and isinstance(rhr_list[0], dict):
-                    val = _as_int(rhr_list[0].get("value"))
-                    if val is not None:
-                        return val
-        direct = _as_int(raw_rhr.get("restingHeartRate"))
-        if direct is not None:
-            return direct
-    if isinstance(raw_summary, dict):
-        return _as_int(raw_summary.get("restingHeartRate"))
-    return None
+def _parse_resting_hr(
+    raw_rhr: Any,
+    raw_summary: Any,
+    raw_heart_rates: Any = None,
+) -> int | None:
+    return extract_resting_hr(raw_rhr, raw_summary, raw_heart_rates)
+
+
+def _parse_steps(raw_summary: Any) -> StepsSummary:
+    return StepsSummary.model_validate(extract_steps_dict(raw_summary))
+
+
+def _parse_heart_rate(
+    raw_heart_rates: Any,
+    raw_summary: Any,
+    *,
+    resting_hr: int | None = None,
+) -> HeartRateSummary:
+    return HeartRateSummary.model_validate(
+        extract_heart_rate_dict(raw_heart_rates, raw_summary, resting_hr=resting_hr)
+    )
 
 
 def _parse_activity_summary(item: dict[str, Any]) -> ActivitySummary | None:
@@ -497,7 +477,13 @@ class GarminForMuseService:
         readiness = _parse_readiness(raw.get("training_readiness"))
         body_battery = _parse_body_battery(raw.get("body_battery"), raw.get("summary"))
         stress = _parse_stress(raw.get("stress"), raw.get("summary"))
-        resting_hr = _parse_resting_hr(raw.get("rhr"), raw.get("summary"))
+        resting_hr = _parse_resting_hr(raw.get("rhr"), raw.get("summary"), raw.get("heart_rates"))
+        heart_rate = _parse_heart_rate(
+            raw.get("heart_rates"),
+            raw.get("summary"),
+            resting_hr=resting_hr,
+        )
+        steps = _parse_steps(raw.get("summary"))
 
         trend_7d = self._build_trend_7d(target_date, today)
         # Ensure anchor day in trend reflects freshly fetched data.
@@ -518,6 +504,8 @@ class GarminForMuseService:
             hrv=hrv,
             training_readiness=readiness,
             resting_hr=resting_hr,
+            heart_rate=heart_rate,
+            steps=steps,
             body_battery=body_battery,
             stress=stress,
             trend_7d=trend_7d,

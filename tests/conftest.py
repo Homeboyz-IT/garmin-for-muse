@@ -129,6 +129,9 @@ class FakeGarminClient:
     def get_rhr_day(self, cdate: str) -> Any:
         return self._record("get_rhr_day", cdate)
 
+    def get_heart_rates(self, cdate: str) -> Any:
+        return self._record("get_heart_rates", cdate)
+
     def get_activities(
         self,
         start: int = 0,

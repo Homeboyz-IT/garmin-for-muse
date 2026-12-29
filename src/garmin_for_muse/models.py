@@ -63,6 +63,20 @@ class HrvSummary(BaseModel):
     baseline_high: float | None = None
 
 
+class TrainingReadinessFactor(BaseModel):
+    percent: int | None = None
+    feedback: str | None = None
+
+
+class TrainingReadinessFactors(BaseModel):
+    sleep_score: TrainingReadinessFactor = Field(default_factory=TrainingReadinessFactor)
+    recovery_time: TrainingReadinessFactor = Field(default_factory=TrainingReadinessFactor)
+    hrv: TrainingReadinessFactor = Field(default_factory=TrainingReadinessFactor)
+    acute_load: TrainingReadinessFactor = Field(default_factory=TrainingReadinessFactor)
+    sleep_history: TrainingReadinessFactor = Field(default_factory=TrainingReadinessFactor)
+    stress_history: TrainingReadinessFactor = Field(default_factory=TrainingReadinessFactor)
+
+
 class TrainingReadinessSummary(BaseModel):
     score: int | None = None
     level: str | None = None
@@ -71,6 +85,11 @@ class TrainingReadinessSummary(BaseModel):
     acute_load: float | None = None
     hrv_weekly_average: float | None = None
     feedback_short: str | None = None
+    feedback_long: str | None = None
+    input_context: str | None = None
+    timestamp: str | None = None
+    valid_sleep: bool | None = None
+    factors: TrainingReadinessFactors = Field(default_factory=TrainingReadinessFactors)
 
 
 class BodyBatterySummary(BaseModel):
@@ -81,10 +100,32 @@ class BodyBatterySummary(BaseModel):
     lowest: int | None = None
 
 
+class IntradaySamplePoint(BaseModel):
+    timestamp: str
+    value: int
+
+
 class StressSummary(BaseModel):
     avg: int | None = None
     max: int | None = None
     qualifier: str | None = None
+    intraday_series: list[IntradaySamplePoint] = Field(default_factory=list)
+
+
+class HeartRateSummary(BaseModel):
+    resting: int | None = None
+    min: int | None = None
+    max: int | None = None
+    avg: int | None = None
+    latest: int | None = None
+    intraday_series: list[IntradaySamplePoint] = Field(default_factory=list)
+
+
+class StepsSummary(BaseModel):
+    total: int | None = None
+    goal: int | None = None
+    goal_percent: float | None = None
+    distance_meters: float | None = None
 
 
 class TrendDayItem(BaseModel):
@@ -103,6 +144,8 @@ class DailyHealthResponse(BaseModel):
     hrv: HrvSummary = Field(default_factory=HrvSummary)
     training_readiness: TrainingReadinessSummary = Field(default_factory=TrainingReadinessSummary)
     resting_hr: int | None = None
+    heart_rate: HeartRateSummary = Field(default_factory=HeartRateSummary)
+    steps: StepsSummary = Field(default_factory=StepsSummary)
     body_battery: BodyBatterySummary = Field(default_factory=BodyBatterySummary)
     stress: StressSummary = Field(default_factory=StressSummary)
     trend_7d: list[TrendDayItem] = Field(default_factory=list)

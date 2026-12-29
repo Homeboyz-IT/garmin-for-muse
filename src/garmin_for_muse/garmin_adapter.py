@@ -15,6 +15,7 @@ from garminconnect import (
     GarminConnectTooManyRequestsError,
 )
 
+from garmin_for_muse.briefing import has_usable_readiness_payload
 from garmin_for_muse.circuit_breaker import CircuitBreaker, CircuitBreakerOpenError
 from garmin_for_muse.security import redact_secrets
 from garmin_for_muse.token_store import AtomicTokenStore, SingleFlightTokenCoordinator
@@ -359,16 +360,14 @@ class GarminAdapter:
         sleep = self._safe_optional_read("get_sleep_data", lambda c: c.get_sleep_data(date_str))
         hrv = self._safe_optional_read("get_hrv_data", lambda c: c.get_hrv_data(date_str))
         readiness = self._safe_optional_read(
-            "get_morning_training_readiness",
-            lambda c: c.get_morning_training_readiness(date_str),
+            "get_training_readiness",
+            lambda c: c.get_training_readiness(date_str),
         )
-        if readiness is None:
-            readiness_list = self._safe_optional_read(
-                "get_training_readiness",
-                lambda c: c.get_training_readiness(date_str),
+        if not has_usable_readiness_payload(readiness):
+            readiness = self._safe_optional_read(
+                "get_morning_training_readiness",
+                lambda c: c.get_morning_training_readiness(date_str),
             )
-            if isinstance(readiness_list, list) and readiness_list:
-                readiness = readiness_list[0]
         summary = self._safe_optional_read(
             "get_user_summary",
             lambda c: c.get_user_summary(date_str),
@@ -385,6 +384,10 @@ class GarminAdapter:
             "get_rhr_day",
             lambda c: c.get_rhr_day(date_str),
         )
+        heart_rates = self._safe_optional_read(
+            "get_heart_rates",
+            lambda c: c.get_heart_rates(date_str),
+        )
         return {
             "sleep": sleep,
             "hrv": hrv,
@@ -393,6 +396,7 @@ class GarminAdapter:
             "body_battery": body_battery,
             "stress": stress,
             "rhr": rhr,
+            "heart_rates": heart_rates,
         }
 
     def fetch_sleep_for_date(self, date_str: str) -> dict[str, Any] | None:
